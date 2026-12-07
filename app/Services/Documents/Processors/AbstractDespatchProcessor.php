@@ -13,6 +13,7 @@ use App\Services\Documents\ProcessingResult;
 use App\Services\Documents\SubmissionCheckpoint;
 use App\Services\Facturacion\DespatchPdfService;
 use App\Services\Facturacion\DespatchService;
+use App\Services\Facturacion\SignedXmlDigestValue;
 use App\Services\Sunat\GreenterService;
 use App\Services\Sunat\GreTransport;
 use Illuminate\Support\Facades\Storage;
@@ -21,7 +22,7 @@ abstract class AbstractDespatchProcessor implements ElectronicDocumentProcessor
 {
     public function __construct(private DespatchService $mapper, private GreenterService $greenter,
         private GreTransport $transport, private DespatchPdfService $pdf,
-        private SubmissionCheckpoint $checkpoint) {}
+        private SubmissionCheckpoint $checkpoint, private SignedXmlDigestValue $signedXmlDigestValue) {}
 
     abstract protected function expectedType(): string;
 
@@ -42,7 +43,8 @@ abstract class AbstractDespatchProcessor implements ElectronicDocumentProcessor
         $zip = $this->zip($name.'.xml', $xml);
         $zipPath = $root.'/'.$name.'.zip';
         Storage::disk('local')->put($zipPath, $zip);
-        $document->update(['McrXmlPath' => $xmlPath, 'McrZipPath' => $zipPath]);
+        $digestValue = $this->signedXmlDigestValue->extract($xml);
+        $document->update(['McrXmlPath' => $xmlPath, 'McrZipPath' => $zipPath, 'McrDigestValue' => $digestValue]);
         $this->checkpoint->forDocument($document->getKey(), ProcessingCheckpoint::SubmissionStarted, true);
         try {
             $sent = $this->transport->send($company, $name, $zip);

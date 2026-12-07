@@ -16,10 +16,10 @@ final class SunatSoapStatusConsultant implements SoapStatusConsultant
             throw new \DomainException('Automatic SOAP CDR consultation is unavailable for this environment.');
         }
         $client = new SoapClient;
-        $client->setCredentials($company->CpyRuc.$company->CpyUserSol, $company->CpyPasswordSol);
+        $client->setCredentials($company->McrRuc.$company->McrSolUser, $company->McrSolPassword);
         $client->setService(SunatEndpoints::FE_CONSULTA_CDR);
         return (new ConsultCdrService)->setClient($client)->getStatusCdr(
-            $company->CpyRuc, $type, $series, $correlative
+            $company->McrRuc, $type, $series, $correlative
         );
     }
 }

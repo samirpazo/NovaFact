@@ -10,6 +10,7 @@ use Greenter\Model\Despatch\Despatch;
 use Greenter\Model\Despatch\DespatchDetail;
 use Greenter\Model\Despatch\Direction;
 use Greenter\Model\Despatch\Driver;
+use Greenter\Model\Despatch\Puerto;
 use Greenter\Model\Despatch\Shipment;
 use Greenter\Model\Despatch\Transportist;
 use Greenter\Model\Despatch\Vehicle;
@@ -36,6 +37,18 @@ final class DespatchService
         }
         if (isset($s['vehiculo'])) {
             $shipment->setVehiculo((new Vehicle)->setPlaca($s['vehiculo']['placa']));
+        }
+        if (isset($s['puerto'])) {
+            $shipment->setPuerto((new Puerto)->setCodigo($s['puerto']['codigo'])->setNombre($s['puerto']['nombre']));
+        }
+        if (isset($s['aeropuerto'])) {
+            $shipment->setAeropuerto((new Puerto)->setCodigo($s['aeropuerto']['codigo'])->setNombre($s['aeropuerto']['nombre']));
+        }
+        if (! empty($s['contenedores'])) {
+            $shipment->setContenedores($s['contenedores']);
+        }
+        if (! empty($s['indicadores'])) {
+            $shipment->setIndicadores($s['indicadores']);
         }
         $document = (new Despatch)->setVersion('2022')->setTipoDoc($dto->type())->setSerie($dto->series())->setCorrelativo($dto->correlative())
             ->setFechaEmision(new \DateTime($d['fechaEmision']))->setCompany($this->fiscalCompany->make($issuer, $establishmentSnapshot))

@@ -45,19 +45,27 @@ final class SalesPayloadNormalizer
             'clientNumDoc' => $data->clientNumDoc,
             'clientRznSocial' => $data->clientRznSocial,
             'mtoOperGravada' => $data->mtoOperGravada,
+            'mtoOperExonerada' => array_key_exists('mtoOperExonerada', $payload) ? $data->mtoOperExonerada : null,
+            'mtoOperInafecta' => array_key_exists('mtoOperInafecta', $payload) ? $data->mtoOperInafecta : null,
+            'mtoOperExportacion' => array_key_exists('mtoOperExportacion', $payload) ? $data->mtoOperExportacion : null,
+            'mtoOperGratuita' => array_key_exists('mtoOperGratuita', $payload) ? $data->mtoOperGratuita : null,
             'mtoIGV' => $data->mtoIGV,
             'mtoTotal' => $data->mtoTotal,
-            'items' => array_map(fn (array $item): array => [
+            'tipoOperacion' => array_key_exists('tipoOperacion', $payload) ? $data->tipoOperacion : null,
+            'formaPago' => $this->normalizeFormaPago($data->formaPago),
+            'detraccion' => $this->normalizeDetraccion($data->detraccion),
+            'items' => array_map(fn (array $item): array => array_filter([
                 'codigo' => $item['codigo'] ?? null,
                 'descripcion' => $item['descripcion'],
                 'unidad' => $item['unidad'] ?? 'NIU',
+                'tipAfeIgv' => isset($item['tipAfeIgv']) ? (string) $item['tipAfeIgv'] : null,
                 'cantidad' => (float) $item['cantidad'],
                 'mtoBaseIgv' => (float) $item['mtoBaseIgv'],
                 'igv' => (float) $item['igv'],
                 'mtoValorUnitario' => (float) $item['mtoValorUnitario'],
                 'mtoValorVenta' => (float) $item['mtoValorVenta'],
                 'mtoPrecioUnitario' => (float) $item['mtoPrecioUnitario'],
-            ], $data->items),
+            ], static fn (mixed $v, string $k): bool => $k !== 'tipAfeIgv' || $v !== null, ARRAY_FILTER_USE_BOTH), $data->items),
             'igvRate' => $data->igvRate,
             'observaciones' => $data->observaciones,
             'guias' => $data->guias,
@@ -70,8 +78,10 @@ final class SalesPayloadNormalizer
 
         if (DocumentType::tryFrom($data->tipoDoc)?->isNote()) {
             try {
-                foreach (['mtoOperGravada', 'mtoIGV', 'mtoTotal'] as $field) {
-                    $normalized[$field] = DecimalAmount::normalize($payload[$field], 2);
+                foreach (['mtoOperGravada', 'mtoOperExonerada', 'mtoOperInafecta', 'mtoOperExportacion', 'mtoIGV', 'mtoTotal'] as $field) {
+                    if (array_key_exists($field, $payload) && $payload[$field] !== null) {
+                        $normalized[$field] = DecimalAmount::normalize($payload[$field], 2);
+                    }
                 }
                 foreach ($normalized['items'] as $index => &$item) {
                     $source = $payload['items'][$index];
@@ -106,5 +116,39 @@ final class SalesPayloadNormalizer
             'reason_code' => $reference['reason_code'] ?? null,
             'reason' => isset($reference['reason']) ? trim((string) $reference['reason']) : null,
         ], static fn (mixed $value): bool => $value !== null);
+    }
+
+    private function normalizeFormaPago(?array $formaPago): ?array
+    {
+        if (! $formaPago) {
+            return null;
+        }
+        $normalized = ['tipo' => (string) ($formaPago['tipo'] ?? 'Contado')];
+        if (isset($formaPago['monto'])) {
+            $normalized['monto'] = round((float) $formaPago['monto'], 2);
+        }
+        if (! empty($formaPago['cuotas']) && is_array($formaPago['cuotas'])) {
+            $normalized['cuotas'] = array_map(fn (array $c): array => [
+                'monto' => round((float) $c['monto'], 2),
+                'fechaPago' => substr((string) $c['fechaPago'], 0, 10),
+            ], array_values($formaPago['cuotas']));
+        }
+
+        return $normalized;
+    }
+
+    private function normalizeDetraccion(?array $detraccion): ?array
+    {
+        if (! $detraccion) {
+            return null;
+        }
+
+        return array_filter([
+            'codBienDetraccion' => (string) $detraccion['codBienDetraccion'],
+            'codMedioPago' => (string) ($detraccion['codMedioPago'] ?? '001'),
+            'ctaBanco' => trim((string) $detraccion['ctaBanco']),
+            'percent' => round((float) $detraccion['percent'], 2),
+            'mount' => round((float) $detraccion['mount'], 2),
+        ], static fn (mixed $v): bool => $v !== null);
     }
 }

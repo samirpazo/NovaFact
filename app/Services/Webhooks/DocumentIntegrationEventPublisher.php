@@ -36,7 +36,7 @@ final class DocumentIntegrationEventPublisher
                     'name' => $document->McrEstablishmentSnapshot['name'] ?? null,
                 ],
                 'sunat_code' => $document->McrSunatCode, 'message' => $this->sanitize($document->McrSunatDescription),
-                'digest_value' => $this->signedXmlDigestValue->extractFromStorage($document->McrXmlPath),
+                'digest_value' => $document->McrDigestValue ?? $this->signedXmlDigestValue->extractFromStorage($document->McrXmlPath),
                 'artifacts' => ['pdf' => (bool) $document->McrPdfPath, 'xml' => (bool) $document->McrXmlPath,
                     'cdr' => (bool) $document->McrCdrPath, 'ticket' => (bool) $document->McrSunatTicket],
             ],

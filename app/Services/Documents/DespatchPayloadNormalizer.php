@@ -11,7 +11,7 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 final class DespatchPayloadNormalizer
 {
-    private const UNITS = ['KGM', 'TNE', 'NIU', 'ZZ'];
+    private const UNITS = ['KGM', 'TNE', 'NIU', 'ZZ', 'BX', 'CS', 'BG', 'PK', 'LTR', 'MTR'];
 
     private const ID_TYPES = ['0', '1', '4', '6', '7', 'A'];
 
@@ -76,6 +76,19 @@ final class DespatchPayloadNormalizer
                     'descripcion' => isset($doc['descripcion']) ? trim((string) $doc['descripcion']) : null];
             }, array_values($payload['documentos_relacionados'] ?? []));
 
+            $port = isset($payload['traslado']['puerto']) && is_array($payload['traslado']['puerto'])
+                ? $this->port($payload['traslado']['puerto'], 'puerto') : null;
+            $airport = isset($payload['traslado']['aeropuerto']) && is_array($payload['traslado']['aeropuerto'])
+                ? $this->port($payload['traslado']['aeropuerto'], 'aeropuerto') : null;
+            $containers = isset($payload['traslado']['contenedores']) && is_array($payload['traslado']['contenedores'])
+                ? array_values(array_filter(array_map(fn ($c) => strtoupper(trim((string) $c)), $payload['traslado']['contenedores'])))
+                : null;
+            $seal = isset($payload['traslado']['precinto']) && trim((string) $payload['traslado']['precinto']) !== ''
+                ? trim((string) $payload['traslado']['precinto']) : null;
+            $indicators = isset($payload['traslado']['indicadores']) && is_array($payload['traslado']['indicadores'])
+                ? array_values(array_filter(array_map(fn ($i) => trim((string) $i), $payload['traslado']['indicadores'])))
+                : null;
+
             return array_filter([
                 'tipoDoc' => $type->value, 'serie' => $series,
                 'establishment' => isset($payload['establishment']) ? trim((string) $payload['establishment']) : null,
@@ -89,7 +102,11 @@ final class DespatchPayloadNormalizer
                     'unidad_peso' => strtoupper((string) ($payload['traslado']['unidad_peso'] ?? 'KGM')),
                     'bultos' => isset($payload['traslado']['bultos']) ? filter_var($payload['traslado']['bultos'], FILTER_VALIDATE_INT) : null,
                     'origen' => $origin, 'destino' => $destination, 'transportista' => $carrier,
-                    'conductor' => $driver, 'vehiculo' => $vehicle], fn ($v) => $v !== null),
+                    'conductor' => $driver, 'vehiculo' => $vehicle,
+                    'puerto' => $port, 'aeropuerto' => $airport,
+                    'contenedores' => $containers ?: null,
+                    'precinto' => $seal,
+                    'indicadores' => $indicators ?: null], fn ($v) => $v !== null),
                 'bienes' => $goods, 'documentos_relacionados' => $related,
             ], fn ($v) => $v !== null);
         } catch (UnprocessableEntityHttpException $e) {
@@ -105,6 +122,17 @@ final class DespatchPayloadNormalizer
         $payload['correlativo'] = (string) $correlative;
 
         return $payload;
+    }
+
+    private function port(array $port, string $field): array
+    {
+        $code = strtoupper(trim((string) ($port['codigo'] ?? '')));
+        $name = trim((string) ($port['nombre'] ?? ''));
+        if ($code === '' || $name === '') {
+            $this->invalid("{$field} requires codigo and nombre.");
+        }
+
+        return ['codigo' => $code, 'nombre' => $name];
     }
 
     private function party(mixed $party, string $field, bool $mtc = false): array

@@ -64,7 +64,7 @@ class AdmitElectronicDocument
                 $number = (int) $series->McrNextCorrelative;
                 $processingPayload = $isDespatch
                     ? $this->despatchNormalizer->processing($canonicalRequest, $series->McrSeriesCode, $number)
-                    : $this->normalizer->processing($canonicalRequest, $series->McrSeriesCode, $number, (float) ($company->McrIgvRate ?? 18));
+                    : $this->normalizer->processing($canonicalRequest, $series->McrSeriesCode, $number, $company->effectiveTaxRate());
                 $json = PayloadCodec::encode($processingPayload);
                 $payloadHash = hash('sha256', $json);
                 $type = DocumentType::from($processingPayload['tipoDoc']);
@@ -87,9 +87,17 @@ class AdmitElectronicDocument
                     'McrCustomerDocumentType' => $isDespatch ? $recipient['tipo_documento'] : $processingPayload['clientTipoDoc'],
                     'McrCustomerDocumentNumber' => $isDespatch ? $recipient['numero_documento'] : $processingPayload['clientNumDoc'],
                     'McrCustomerName' => $isDespatch ? $recipient['razon_social'] : $processingPayload['clientRznSocial'],
-                    'McrTaxableAmount' => $isDespatch ? 0 : $processingPayload['mtoOperGravada'],
-                    'McrTaxAmount' => $isDespatch ? 0 : $processingPayload['mtoIGV'],
+                    'McrOperationType' => $isDespatch ? '0101' : (string) ($processingPayload['tipoOperacion'] ?? '0101'),
+                    'McrTaxableAmount' => $isDespatch ? 0 : ($processingPayload['mtoOperGravada'] ?? 0),
+                    'McrExoneratedAmount' => $isDespatch ? 0 : ($processingPayload['mtoOperExonerada'] ?? 0),
+                    'McrUnaffectedAmount' => $isDespatch ? 0 : ($processingPayload['mtoOperInafecta'] ?? 0),
+                    'McrExportAmount' => $isDespatch ? 0 : ($processingPayload['mtoOperExportacion'] ?? 0),
+                    'McrFreeAmount' => $isDespatch ? 0 : ($processingPayload['mtoOperGratuita'] ?? 0),
+                    'McrTaxAmount' => $isDespatch ? 0 : ($processingPayload['mtoIGV'] ?? 0),
                     'McrTotalAmount' => $isDespatch ? 0 : $processingPayload['mtoTotal'],
+                    'McrPaymentTerms' => $isDespatch ? 'Contado' : (string) ($processingPayload['formaPago']['tipo'] ?? 'Contado'),
+                    'McrPaymentInstallments' => $isDespatch ? null : ($processingPayload['formaPago']['cuotas'] ?? null),
+                    'McrDetraction' => $isDespatch ? null : ($processingPayload['detraccion'] ?? null),
                     'McrStatus' => DocumentState::Created->value,
                     'McrIdempotencyKey' => $context->idempotencyKey,
                     'McrPayloadHash' => $payloadHash,
@@ -264,8 +272,9 @@ class AdmitElectronicDocument
                 'McrUnitValue' => $isDespatch ? 0 : $line['mtoValorUnitario'],
                 'McrUnitPrice' => $isDespatch ? 0 : $line['mtoPrecioUnitario'],
                 'McrTaxBase' => $isDespatch ? 0 : $line['mtoBaseIgv'],
-                'McrTaxRate' => $isDespatch ? 0 : $payload['igvRate'],
+                'McrTaxRate' => $isDespatch ? 0 : (($line['tipAfeIgv'] ?? (($payload['tipoOperacion'] ?? '0101') === '0200' ? '40' : '10')) === '10' ? $payload['igvRate'] : 0),
                 'McrTaxAmount' => $isDespatch ? 0 : $line['igv'],
+                'McrTaxAffectationCode' => $isDespatch ? '10' : (string) ($line['tipAfeIgv'] ?? (($payload['tipoOperacion'] ?? '0101') === '0200' ? '40' : '10')),
                 'McrLineTotal' => $isDespatch ? 0 : (DocumentType::tryFrom($payload['tipoDoc'])?->isNote()
                     ? DecimalAmount::add($line['mtoValorVenta'], $line['igv'])
                     : round($line['mtoPrecioUnitario'] * $line['cantidad'], 6)),

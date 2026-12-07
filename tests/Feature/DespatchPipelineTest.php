@@ -133,7 +133,7 @@ it('has no second GRE pipeline, direct controller transport, sleep or DOM reflec
     foreach(['Actions/Facturacion/EmitGuiaAction.php','DTO/GuiaData.php','Services/Facturacion/GuiaService.php','Services/Sunat/SunatRestService.php','Services/Sunat/GreValidatorService.php','Jobs/EmitGuiaJob.php','Jobs/EmitGreJob.php'] as $file) expect(file_exists(app_path($file)))->toBeFalse();
     $sources=''; foreach(new RecursiveIteratorIterator(new RecursiveDirectoryIterator(app_path())) as $file) if($file->isFile()&&$file->getExtension()==='php')$sources.=file_get_contents($file->getPathname());
     expect($sources)->not->toContain('sleep(')->not->toContain('ReflectionClass')->not->toContain('ReflectionMethod');
-    expect(file_get_contents(app_path('Http/Controllers/Api/FacturacionController.php')))->not->toContain('enviarCpe(')->not->toContain('GreTransport');
+    expect(file_get_contents(app_path('Http/Controllers/Api/DocumentEmissionController.php')))->not->toContain('enviarCpe(')->not->toContain('GreTransport');
 });
 
 function admittedAwaitingGre(): \App\Services\Documents\AdmissionResult {

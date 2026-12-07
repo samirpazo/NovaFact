@@ -26,78 +26,11 @@ class Empresa extends Model
         ];
     }
 
-    public function getCpyRucAttribute(): ?string
+    public function effectiveTaxRate(): float
     {
-        return $this->McrRuc;
-    }
+        $igv = (float) ($this->McrIgvRate ?? 18);
+        $ipm = (float) ($this->McrIpmRate ?? 0);
 
-    public function getCpyBusinessNameAttribute(): ?string
-    {
-        return $this->McrBusinessName;
-    }
-
-    public function getCpyTradenameAttribute(): ?string
-    {
-        return $this->McrTradeName;
-    }
-
-    public function getCpyAddressAttribute(): ?string
-    {
-        return $this->McrAddress;
-    }
-
-    public function getCpyUserSolAttribute(): ?string
-    {
-        return $this->McrSolUser;
-    }
-
-    public function getCpyPasswordSolAttribute(): ?string
-    {
-        return $this->McrSolPassword;
-    }
-
-    public function getCpyNameCertificateAttribute(): ?string
-    {
-        return $this->McrCertificateName;
-    }
-
-    public function getCpyPasswordCertificateAttribute(): ?string
-    {
-        return $this->McrCertificatePassword;
-    }
-
-    public function getCpyClientIdAttribute(): ?string
-    {
-        return $this->McrClientId;
-    }
-
-    public function getCpyClientSecretAttribute(): ?string
-    {
-        return $this->McrClientSecret;
-    }
-
-    public function getUbigeoAttribute(): ?string
-    {
-        return $this->McrUbigeo;
-    }
-
-    public function getDepartamentoAttribute(): ?string
-    {
-        return $this->McrDepartment;
-    }
-
-    public function getProvinciaAttribute(): ?string
-    {
-        return $this->McrProvince;
-    }
-
-    public function getDistritoAttribute(): ?string
-    {
-        return $this->McrDistrict;
-    }
-
-    public function getUrbanizacionAttribute(): ?string
-    {
-        return $this->McrUrbanization;
+        return $ipm > 0 ? round($igv + $ipm, 4) : $igv;
     }
 }

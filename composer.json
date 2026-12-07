@@ -13,9 +13,6 @@
         "dompdf/dompdf": "^3.1",
         "greenter/gre-api": "^1.0",
         "greenter/greenter": "^5.2",
-        "greenter/report": "*",
-        "greenter/ws": "*",
-        "greenter/xml": "*",
         "laravel/framework": "^12.0",
         "laravel/tinker": "^2.10.1"
     },

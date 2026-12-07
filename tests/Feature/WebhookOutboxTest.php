@@ -101,10 +101,10 @@ it('signs exact bytes and detects body or timestamp tampering',function(){
 
 it('sends the exact signed body event id timestamp and identifiable user agent',function(){
     $dns=Mockery::mock(DnsResolver::class);$dns->shouldReceive('resolve')->once()->andReturn(['93.184.216.34']);$body='{"event_id":"evt-1","value":"á"}';
-    Http::fake(function($request)use($body){$timestamp=$request->header('X-SunFacturation-Timestamp')[0];$signature=$request->header('X-SunFacturation-Signature')[0];
-        expect($request->body())->toBe($body)->and($request->header('X-SunFacturation-Event-Id')[0])->toBe('evt-1')
+    Http::fake(function($request)use($body){$timestamp=$request->header('X-NovaFact-Timestamp')[0];$signature=$request->header('X-NovaFact-Signature')[0];
+        expect($request->body())->toBe($body)->and($request->header('X-NovaFact-Event-Id')[0])->toBe('evt-1')
             ->and(WebhookSignature::verify('secret',$timestamp,$request->body(),$signature))->toBeTrue()
-            ->and($request->header('User-Agent')[0])->toBe('SunFacturation-Webhooks/1.0');return Http::response('',204);});
+            ->and($request->header('User-Agent')[0])->toBe('NovaFact-Webhooks/1.0');return Http::response('',204);});
     expect((new \App\Services\Webhooks\HttpWebhookTransport(new WebhookDestinationPolicy($dns)))->deliver('https://example.com/hook','evt-1',$body,'secret')->delivered)->toBeTrue();
 });
 

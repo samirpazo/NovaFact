@@ -17,7 +17,11 @@ class McrDocument extends Model
 
     protected function casts(): array
     {
-        return ['McrEstablishmentSnapshot' => 'array'];
+        return [
+            'McrEstablishmentSnapshot' => 'array',
+            'McrPaymentInstallments' => 'array',
+            'McrDetraction' => 'array',
+        ];
     }
 
     public function submissions(): HasMany

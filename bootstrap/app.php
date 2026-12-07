@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Middleware\ValidateSessionToken;
+use App\Http\Middleware\ValidateBillingToken;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -14,7 +14,7 @@ $application = Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'session.token' => ValidateSessionToken::class,
+            'session.token' => ValidateBillingToken::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

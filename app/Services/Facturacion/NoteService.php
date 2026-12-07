@@ -10,6 +10,7 @@ use App\Models\McrDocument;
 use App\Services\Documents\ProcessingResult;
 use App\Services\Documents\SubmissionCheckpoint;
 use App\Services\Sunat\GreenterService;
+use App\Support\AmountInWords;
 use App\Support\DecimalAmount;
 use Greenter\Model\Client\Client;
 use Greenter\Model\Response\BillResult;
@@ -26,6 +27,7 @@ class NoteService
         private InvoicePdfService $pdf,
         private SubmissionCheckpoint $checkpoint,
         private FiscalCompanyFactory $fiscalCompany,
+        private SignedXmlDigestValue $signedXmlDigestValue,
     ) {}
 
     public function emitPersisted(McrDocument $document, array $payload): BillResult
@@ -47,7 +49,8 @@ class NoteService
         if ($xml === '' || (! $disk->exists($xmlPath) && ! $disk->put($xmlPath, $xml))) {
             throw new \RuntimeException('Could not persist signed XML.');
         }
-        $document->update(['McrXmlPath' => $xmlPath]);
+        $digestValue = $this->signedXmlDigestValue->extract($xml);
+        $document->update(['McrXmlPath' => $xmlPath, 'McrDigestValue' => $digestValue]);
         $this->checkpoint->forDocument($document->getKey(), ProcessingCheckpoint::XmlSigned);
         $this->checkpoint->forDocument($document->getKey(), ProcessingCheckpoint::SubmissionStarted, true);
         try {
@@ -68,7 +71,7 @@ class NoteService
                 $document->update(['McrCdrPath' => $cdrPath]);
             }
             if ($result->isSuccess() && $result->getCdrResponse()?->isAccepted()) {
-                $pdf = $this->pdf->generate($note, $name.'.pdf');
+                $pdf = $this->pdf->generate($note, $name.'.pdf', $digestValue);
                 $document->update([
                     'McrPdfPath' => $pdf['path'],
                 ]);
@@ -90,7 +93,8 @@ class NoteService
         $data->correlativo = (string) $document->McrCorrelative;
         $note = $this->map($data, $payload['reference'], $company, DecimalAmount::add($payload['mtoOperGravada'], $payload['mtoIGV']), $payload['mtoTotal'], $document->McrEstablishmentSnapshot);
         $name = $document->getKey().'-'.$note->getName();
-        $pdf = $this->pdf->generate($note, $name.'.pdf');
+        $digestValue = $document->McrDigestValue ?? $this->signedXmlDigestValue->extractFromStorage($document->McrXmlPath);
+        $pdf = $this->pdf->generate($note, $name.'.pdf', $digestValue);
         $document->update(['McrPdfPath' => $pdf['path']]);
     }
 
@@ -98,21 +102,40 @@ class NoteService
     {
         $client = (new Client)->setTipoDoc($data->clientTipoDoc)->setNumDoc($data->clientNumDoc)->setRznSocial($data->clientRznSocial);
         $company = $this->fiscalCompany->make($companyConfig, $establishmentSnapshot);
-        $rate = $data->igvRate ?? (float) ($companyConfig->McrIgvRate ?? 18);
+        $rate = $data->igvRate ?? $companyConfig->effectiveTaxRate();
         $note = (new Note)->setUblVersion('2.1')->setTipoDoc($data->tipoDoc)->setSerie($data->serie)
             ->setCorrelativo($data->correlativo)->setFechaEmision(new \DateTime($data->fechaEmision))
             ->setTipoMoneda($data->tipoMoneda)->setCompany($company)->setClient($client)
             ->setTipDocAfectado($reference['document_type'])->setNumDocfectado($reference['series'].'-'.$reference['correlative'])
             ->setCodMotivo($reference['reason_code'])->setDesMotivo($reference['reason'])
-            ->setMtoOperGravadas($data->mtoOperGravada)->setMtoIGV($data->mtoIGV)->setTotalImpuestos($data->mtoIGV)
-            ->setValorVenta($data->mtoOperGravada)->setSubTotal((float) $subTotal)->setMtoImpVenta($data->mtoTotal);
-        $details = array_map(fn (array $item): SaleDetail => (new SaleDetail)
-            ->setCodProducto($item['codigo'] ?? 'P001')->setUnidad($item['unidad'] ?? 'NIU')->setCantidad($item['cantidad'])
-            ->setDescripcion($item['descripcion'])->setMtoBaseIgv($item['mtoBaseIgv'])->setPorcentajeIgv($rate)
-            ->setIgv($item['igv'])->setTotalImpuestos($item['igv'])->setTipAfeIgv('10')
-            ->setMtoValorVenta($item['mtoValorVenta'])->setMtoValorUnitario($item['mtoValorUnitario'])
-            ->setMtoPrecioUnitario($item['mtoPrecioUnitario']), $data->items);
-        $note->setDetails($details)->setLegends([(new Legend)->setCode('1000')->setValue('SON '.$totalText.' SOLES')]);
+            ->setMtoIGV($data->mtoIGV)->setTotalImpuestos($data->mtoIGV)
+            ->setValorVenta(round($data->mtoOperGravada + $data->mtoOperExonerada + $data->mtoOperInafecta + $data->mtoOperExportacion, 2))
+            ->setSubTotal((float) $subTotal)->setMtoImpVenta($data->mtoTotal);
+        if ($data->mtoOperGravada > 0) {
+            $note->setMtoOperGravadas($data->mtoOperGravada);
+        }
+        if ($data->mtoOperExonerada > 0) {
+            $note->setMtoOperExoneradas($data->mtoOperExonerada);
+        }
+        if ($data->mtoOperInafecta > 0) {
+            $note->setMtoOperInafectas($data->mtoOperInafecta);
+        }
+        if ($data->mtoOperExportacion > 0) {
+            $note->setMtoOperExportacion($data->mtoOperExportacion);
+        }
+        $defaultAffectation = $data->tipoOperacion === '0200' ? '40' : '10';
+        $details = array_map(function (array $item) use ($rate, $defaultAffectation): SaleDetail {
+            $affectation = (string) ($item['tipAfeIgv'] ?? $defaultAffectation);
+
+            return (new SaleDetail)
+                ->setCodProducto($item['codigo'] ?? 'P001')->setUnidad($item['unidad'] ?? 'NIU')->setCantidad($item['cantidad'])
+                ->setDescripcion($item['descripcion'])->setMtoBaseIgv($item['mtoBaseIgv'])
+                ->setPorcentajeIgv($affectation === '10' ? $rate : 0.0)
+                ->setIgv($item['igv'])->setTotalImpuestos($item['igv'])->setTipAfeIgv($affectation)
+                ->setMtoValorVenta($item['mtoValorVenta'])->setMtoValorUnitario($item['mtoValorUnitario'])
+                ->setMtoPrecioUnitario($item['mtoPrecioUnitario']);
+        }, $data->items);
+        $note->setDetails($details)->setLegends([(new Legend)->setCode('1000')->setValue(AmountInWords::format($totalText, $data->tipoMoneda))]);
 
         return $note;
     }

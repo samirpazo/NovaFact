@@ -1,12 +1,11 @@
 #!/bin/sh
 set -eu
 
-# Solo normalizamos el árbol de comprobantes; no tocamos otras áreas del
-# volumen privado que puedan contener secretos o archivos ajenos a facturación.
+# Solo normalizamos los directorios base de artefactos sin recorrer recursivamente
+# miles de comprobantes existentes en cada arranque del contenedor.
 root=/var/www/html/storage/app/private/facturacion
-mkdir -p "$root/pdf" "$root/xml" "$root/cdr"
-chown www-data:www-data "$root" "$root/pdf" "$root/xml" "$root/cdr"
-find "$root" -type d -exec chmod 750 {} \;
-find "$root" -type f -exec chown www-data:www-data {} \; -exec chmod 640 {} \;
+mkdir -p "$root/pdf" "$root/xml" "$root/cdr" "$root/zip" "$root/logo"
+chown www-data:www-data "$root" "$root/pdf" "$root/xml" "$root/cdr" "$root/zip" "$root/logo"
+chmod 750 "$root" "$root/pdf" "$root/xml" "$root/cdr" "$root/zip" "$root/logo"
 
 exec "$@"

@@ -7,6 +7,7 @@ use App\Enums\ProcessingCheckpoint;
 use App\Exceptions\ClassifiedSubmissionException;
 use App\Services\Documents\SubmissionCheckpoint;
 use App\Services\Sunat\GreenterService;
+use App\Support\AmountInWords;
 use Greenter\Model\Client\Client;
 use Greenter\Model\Response\BillResult;
 use Greenter\Model\Sale\Invoice;
@@ -46,8 +47,8 @@ class FacturaService
                 throw new \RuntimeException('Could not persist signed XML.');
             }
         }
-        $document->update(['McrXmlPath' => $xmlPath]);
         $digestValue = $this->signedXmlDigestValue->extract($xml);
+        $document->update(['McrXmlPath' => $xmlPath, 'McrDigestValue' => $digestValue]);
         $this->checkpoint->forDocument($document->getKey(), ProcessingCheckpoint::XmlSigned);
         // Send exactly the signed bytes that were persisted, without signing twice.
         $this->checkpoint->forDocument($document->getKey(), ProcessingCheckpoint::SubmissionStarted, true);
@@ -95,7 +96,7 @@ class FacturaService
         $data->correlativo = (string) $document->McrCorrelative;
         $invoice = $this->mapToInvoice($data, $company, $document->McrEstablishmentSnapshot);
         $name = $document->getKey().'-'.$invoice->getName();
-        $digestValue = $this->signedXmlDigestValue->extractFromStorage($document->McrXmlPath);
+        $digestValue = $document->McrDigestValue ?? $this->signedXmlDigestValue->extractFromStorage($document->McrXmlPath);
         $pdf = $this->invoicePdfService->generate($invoice, $name.'.pdf', $digestValue);
         $document->update(['McrPdfPath' => $pdf['path']]);
     }
@@ -111,14 +112,15 @@ class FacturaService
         // La tasa debe salir de la configuración tributaria de la empresa. Usar
         // una tasa fija aquí desincroniza el XML cuando la operación (por ejemplo
         // en Beta) está configurada con una tasa distinta al 18% estándar.
-        $igvRate = $data->igvRate ?? (float) ($empresaActual->McrIgvRate ?? 18);
+        $igvRate = $data->igvRate ?? $empresaActual->effectiveTaxRate();
         $company = $this->fiscalCompany->make($empresaActual, $establishmentSnapshot);
 
-        $subTotal = floatval($data->mtoOperGravada + $data->mtoIGV);
+        $valorVenta = round($data->mtoOperGravada + $data->mtoOperExonerada + $data->mtoOperInafecta + $data->mtoOperExportacion, 2);
+        $subTotal = round($valorVenta + $data->mtoIGV, 2);
 
         $invoice = (new \Greenter\Model\Sale\Invoice)
             ->setUblVersion('2.1')
-            ->setTipoOperacion('0101') // Venta interna
+            ->setTipoOperacion($data->tipoOperacion ?: '0101')
             ->setTipoDoc($data->tipoDoc)
             ->setSerie($data->serie)
             ->setCorrelativo($data->correlativo)
@@ -126,12 +128,51 @@ class FacturaService
             ->setTipoMoneda($data->tipoMoneda)
             ->setCompany($company)
             ->setClient($client)
-            ->setMtoOperGravadas($data->mtoOperGravada)
             ->setMtoIGV($data->mtoIGV)
             ->setTotalImpuestos($data->mtoIGV)
-            ->setValorVenta($data->mtoOperGravada)
-            ->setSubTotal($subTotal)
-            ->setFormaPago(new \Greenter\Model\Sale\FormaPagos\FormaPagoContado);
+            ->setValorVenta($valorVenta)
+            ->setSubTotal($subTotal);
+
+        if ($data->mtoOperGravada > 0) {
+            $invoice->setMtoOperGravadas($data->mtoOperGravada);
+        }
+        if ($data->mtoOperExonerada > 0) {
+            $invoice->setMtoOperExoneradas($data->mtoOperExonerada);
+        }
+        if ($data->mtoOperInafecta > 0) {
+            $invoice->setMtoOperInafectas($data->mtoOperInafecta);
+        }
+        if ($data->mtoOperExportacion > 0) {
+            $invoice->setMtoOperExportacion($data->mtoOperExportacion);
+        }
+        if ($data->mtoOperGratuita > 0) {
+            $invoice->setMtoOperGratuitas($data->mtoOperGratuita);
+        }
+
+        if (($data->formaPago['tipo'] ?? 'Contado') === 'Credito') {
+            $creditAmount = isset($data->formaPago['monto'])
+                ? (float) $data->formaPago['monto']
+                : round($data->mtoTotal - (float) ($data->detraccion['mount'] ?? 0), 2);
+            $invoice->setFormaPago(new \Greenter\Model\Sale\FormaPagos\FormaPagoCredito($creditAmount, $data->tipoMoneda));
+            $cuotas = array_map(fn (array $c) => (new \Greenter\Model\Sale\Cuota)
+                ->setMoneda($data->tipoMoneda)
+                ->setMonto((float) $c['monto'])
+                ->setFechaPago(new \DateTime($c['fechaPago'])), $data->formaPago['cuotas'] ?? []);
+            if ($cuotas !== []) {
+                $invoice->setCuotas($cuotas);
+            }
+        } else {
+            $invoice->setFormaPago(new \Greenter\Model\Sale\FormaPagos\FormaPagoContado);
+        }
+
+        if ($data->detraccion) {
+            $invoice->setDetraccion((new \Greenter\Model\Sale\Detraction)
+                ->setCodBienDetraccion((string) $data->detraccion['codBienDetraccion'])
+                ->setCodMedioPago((string) ($data->detraccion['codMedioPago'] ?? '001'))
+                ->setCtaBanco((string) $data->detraccion['ctaBanco'])
+                ->setPercent((float) $data->detraccion['percent'])
+                ->setMount((float) $data->detraccion['mount']));
+        }
 
         // Manejo Exclusivo de Anticipos
         if ($data->mtoTotalAnticipos > 0) {
@@ -182,29 +223,39 @@ class FacturaService
             $invoice->setAnticipos($relatedPrepayments);
         }
 
+        $defaultAffectation = $data->tipoOperacion === '0200' ? '40' : '10';
         $details = [];
         foreach ($data->items as $item) {
+            $affectation = (string) ($item['tipAfeIgv'] ?? $defaultAffectation);
+            $lineRate = $affectation === '10' ? $igvRate : 0.0;
             $details[] = (new SaleDetail)
                 ->setCodProducto($item['codigo'] ?? 'P001')
                 ->setUnidad($item['unidad'] ?? 'NIU')
                 ->setCantidad($item['cantidad'])
                 ->setDescripcion($item['descripcion'])
                 ->setMtoBaseIgv($item['mtoBaseIgv'])
-                ->setPorcentajeIgv($igvRate)
+                ->setPorcentajeIgv($lineRate)
                 ->setIgv($item['igv'])
                 ->setTotalImpuestos($item['igv'])
-                ->setTipAfeIgv('10') // Gravado - Operación Onerosa
+                ->setTipAfeIgv($affectation)
                 ->setMtoValorVenta($item['mtoValorVenta'])
                 ->setMtoValorUnitario($item['mtoValorUnitario'])
                 ->setMtoPrecioUnitario($item['mtoPrecioUnitario']);
         }
 
-        $invoice->setDetails($details)
-            ->setLegends([
-                (new Legend)
-                    ->setCode('1000')
-                    ->setValue('SON '.number_format($data->mtoTotal, 2, '.', '').' SOLES'),
-            ]);
+        $legends = [
+            (new Legend)
+                ->setCode('1000')
+                ->setValue(AmountInWords::format($data->mtoTotal, $data->tipoMoneda)),
+        ];
+        if ($data->detraccion) {
+            $legends[] = (new Legend)->setCode('2006')->setValue('OPERACIÓN SUJETA A DETRACCIÓN');
+        }
+        if ($data->mtoTotal <= 0 && $data->mtoOperGratuita > 0) {
+            $legends[] = (new Legend)->setCode('1002')->setValue('TRANSFERENCIA GRATUITA DE UN BIEN Y/O SERVICIO PRESTADO GRATUITAMENTE');
+        }
+
+        $invoice->setDetails($details)->setLegends($legends);
 
         return $invoice;
     }

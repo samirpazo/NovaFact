@@ -1,17 +1,17 @@
-# SunFacturation
+# NovaFact
 
-Microservicio de facturación electrónica para Nova. Admite facturas (`01`) y boletas (`03`) mediante un único pipeline: admisión idempotente, procesamiento asíncrono, emisión hacia SUNAT, generación de artefactos y notificación webhook al consumidor.
+Microservicio de facturación electrónica (SUNAT Perú) para **Nova** (**NOVACORE DIGITAL S.A.C.S.**). Admite facturas (`01`), boletas (`03`), notas de crédito (`07`), notas de débito (`08`), guías de remisión remitente (`09`) y transportista (`31`), resúmenes diarios (`RC`) y bajas (`RA`) mediante un único pipeline: admisión idempotente, procesamiento asíncrono, emisión hacia SUNAT, generación de artefactos y notificación webhook firmada con `X-NovaFact-*`.
 
 ## Arquitectura operativa
 
 ```text
-Nova Restaurante → SunFacturation API (:8081) → PostgreSQL + cola documents
-                                      ↓
-                         ProcessElectronicDocumentJob
-                                      ↓
-                   Outbox → webhooks:dispatch → DeliverWebhookJob
-                                      ↓
-             Nova /api/integrations/sunfacturation/webhook
+Nova ERP → NovaFact API (:8081) → PostgreSQL + cola documents
+                                       ↓
+                          ProcessElectronicDocumentJob
+                                       ↓
+                    Outbox → webhooks:dispatch → DeliverWebhookJob
+                                       ↓
+                Nova /api/integrations/novafact/webhook
 ```
 
 PostgreSQL es el motor de referencia. SQLite queda reservado para pruebas rápidas que no dependan de semántica específica del motor. Migraciones, índices, constraints, concurrencia, locks, transacciones, JSONB y webhooks deben validarse con PostgreSQL real.

@@ -17,8 +17,8 @@ final class HttpWebhookTransport implements WebhookTransport
             if(defined('CURLOPT_RESOLVE')) $options['curl']=[CURLOPT_RESOLVE=>array_map(
                 fn($ip)=>$destination['host'].':'.$destination['port'].':'.$ip,$destination['ips'])];
             $response=Http::withOptions($options)->timeout((int)config('webhooks.timeout_seconds',8))
-                ->withHeaders(['X-SunFacturation-Event-Id'=>$eventId,'X-SunFacturation-Timestamp'=>$timestamp,
-                    'X-SunFacturation-Signature'=>WebhookSignature::sign($secret,$timestamp,$rawBody),
+                ->withHeaders(['X-NovaFact-Event-Id'=>$eventId,'X-NovaFact-Timestamp'=>$timestamp,
+                    'X-NovaFact-Signature'=>WebhookSignature::sign($secret,$timestamp,$rawBody),
                     'User-Agent'=>config('webhooks.user_agent'),'Content-Type'=>'application/json'])
                 ->withBody($rawBody,'application/json')->send('POST',$url);
             $status=$response->status(); $excerpt=$this->excerpt($response->body());

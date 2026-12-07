@@ -32,14 +32,14 @@ class GreenterService
         $this->see = new See;
         $empresa = $company;
 
-        $cert = $this->certificateService->getCertificate($empresa->CpyNameCertificate, $empresa->CpyPasswordCertificate);
+        $cert = $this->certificateService->getCertificate($empresa->McrCertificateName, $empresa->McrCertificatePassword);
 
         if (! $cert) {
             throw new ClassifiedSubmissionException(FailureCategory::Validation, ProcessingCheckpoint::XmlGenerated, false, false);
         }
         $this->see->setCertificate($cert);
 
-        $this->see->setClaveSOL($empresa->CpyRuc, $empresa->CpyUserSol, $empresa->CpyPasswordSol);
+        $this->see->setClaveSOL($empresa->McrRuc, $empresa->McrSolUser, $empresa->McrSolPassword);
         // OSE is not implemented: a global URL change is insufficient. Future routing,
         // credentials and CDR recovery must be per company; see docs/PRODUCCION.md#ose-pendiente.
         $this->see->setService(config('sunat.endpoints.soap'));
