@@ -120,7 +120,7 @@ INSERT INTO "McrEstablishment" (
     CURRENT_TIMESTAMP
 ) ON CONFLICT ("McrEstablishmentID") DO NOTHING;
 
--- 3. McrSeries (2 records - B001 and F001)
+-- 3. McrSeries (6 records - 01/F001, 03/B001, 07/F001, 08/F001, 09/T001, 31/V001)
 INSERT INTO "McrSeries" (
     "McrSeriesID",
     "McrCompanyConfigID",
@@ -133,30 +133,13 @@ INSERT INTO "McrSeries" (
     "CreateUserId",
     "CreateDate"
 ) VALUES 
-(
-    1,
-    1,
-    1,
-    '03',
-    'B001',
-    1,
-    true,
-    true,
-    1,
-    CURRENT_TIMESTAMP
-),
-(
-    2,
-    1,
-    1,
-    '01',
-    'F001',
-    1,
-    true,
-    true,
-    1,
-    CURRENT_TIMESTAMP
-) ON CONFLICT ("McrSeriesID") DO NOTHING;
+(1, 1, 1, '01', 'F001', 1, true, true, 1, CURRENT_TIMESTAMP),
+(2, 1, 1, '03', 'B001', 1, true, true, 1, CURRENT_TIMESTAMP),
+(3, 1, 1, '07', 'F001', 1, true, true, 1, CURRENT_TIMESTAMP),
+(4, 1, 1, '08', 'F001', 1, true, true, 1, CURRENT_TIMESTAMP),
+(5, 1, 1, '09', 'T001', 1, true, true, 1, CURRENT_TIMESTAMP),
+(6, 1, 1, '31', 'V001', 1, true, true, 1, CURRENT_TIMESTAMP)
+ON CONFLICT ("McrSeriesID") DO NOTHING;
 
 -- 4. McrApiClient (1 record - nova-restaurant)
 INSERT INTO "McrApiClient" (
