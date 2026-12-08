@@ -45,7 +45,20 @@ abstract class AbstractDespatchProcessor implements ElectronicDocumentProcessor
         $zipPath = ArtifactPath::zip($company->McrRuc, $issueDate, $document->McrDocumentType, $document->McrSeriesCode, $document->McrCorrelative);
         Storage::disk('local')->put($zipPath, $zip);
         $digestValue = $this->signedXmlDigestValue->extract($xml);
-        $document->update(['McrXmlPath' => $xmlPath, 'McrZipPath' => $zipPath, 'McrDigestValue' => $digestValue]);
+        $pdfPath = null;
+        try {
+            $pdfBytes = $this->pdf->render($despatch);
+            $pdfPath = ArtifactPath::pdf($company->McrRuc, $issueDate, $document->McrDocumentType, $document->McrSeriesCode, $document->McrCorrelative);
+            Storage::disk('local')->put($pdfPath, $pdfBytes);
+        } catch (\Throwable) {
+            $pdfPath = null;
+        }
+        $document->update(array_filter([
+            'McrXmlPath' => $xmlPath,
+            'McrZipPath' => $zipPath,
+            'McrPdfPath' => $pdfPath,
+            'McrDigestValue' => $digestValue,
+        ], fn ($v) => $v !== null));
         $this->checkpoint->forDocument($document->getKey(), ProcessingCheckpoint::SubmissionStarted, true);
         try {
             $sent = $this->transport->send($company, $name, $zip);
