@@ -3,7 +3,6 @@
 namespace App\Services\Facturacion;
 
 use App\Models\Empresa;
-use Dompdf\Dompdf;
 use Dompdf\Options;
 use Greenter\Model\Despatch\Despatch;
 use Greenter\Report\HtmlReport;
@@ -33,11 +32,9 @@ class DespatchPdfService
         $report->setTemplate('despatch.html.twig');
         $html = $report->render($document, ['system' => $system,
             'user' => ['header' => '', 'footer' => $company?->McrEnvironment === 'beta' ? 'Documento de prueba · sin validez tributaria.' : '']]);
-        $pdf = new Dompdf(new Options(['defaultFont' => 'DejaVu Sans', 'isRemoteEnabled' => false]));
-        $pdf->loadHtml($html, 'UTF-8');
-        $pdf->setPaper('A4');
-        $pdf->render();
-
-        return $pdf->output();
+        return DocumentPdfLayout::render($html, new Options([
+            'defaultFont' => 'DejaVu Sans',
+            'isRemoteEnabled' => false,
+        ]), 5);
     }
 }

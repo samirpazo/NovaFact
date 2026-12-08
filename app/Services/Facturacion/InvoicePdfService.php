@@ -3,7 +3,6 @@
 namespace App\Services\Facturacion;
 
 use App\Models\Empresa;
-use Dompdf\Dompdf;
 use Dompdf\Options;
 use Greenter\Model\Sale\Invoice;
 use Greenter\Model\Sale\Note;
@@ -57,12 +56,7 @@ class InvoicePdfService
         $options->set('isHtml5ParserEnabled', true);
         $options->set('defaultFont', 'DejaVu Sans');
 
-        $dompdf = new Dompdf($options);
-        $dompdf->loadHtml($html, 'UTF-8');
-        $dompdf->setPaper('A4', 'portrait');
-        $dompdf->render();
-
-        $content = $dompdf->output();
+        $content = DocumentPdfLayout::render($html, $options, 6);
         if ($filename !== null && str_contains($filename, '..')) {
             throw new \InvalidArgumentException('Invalid PDF filename.');
         }

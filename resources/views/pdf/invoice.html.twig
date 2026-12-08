@@ -78,7 +78,7 @@
         </thead>
         <tbody>
             {% for det in doc.details %}
-            <tr class="item-row">
+            <tr class="item-row"{% if loop.last %} id="last-item"{% endif %}>
                 <td align="center">{{ det.codProducto ? det.codProducto : '-' }}</td>
                 <td align="left">{{ det.descripcion }}</td>
                 <td align="center">{{ det.unidad ? det.unidad : 'NIU' }}</td>
@@ -87,9 +87,11 @@
                 <td align="right">{{ det.mtoValorVenta|number_format(2, '.', ',') }}</td>
             </tr>
             {% endfor %}
+        <!-- items-fill -->
         </tbody>
     </table>
 </div>
+<div id="items-end"></div>
 
 <!-- FOOTER SECTION -->
 <table class="footer-table">
@@ -207,5 +209,6 @@
         </td>
     </tr>
 </table>
+<div id="document-end"></div>
 </body>
 </html>
