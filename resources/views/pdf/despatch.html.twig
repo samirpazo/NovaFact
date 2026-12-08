@@ -9,7 +9,7 @@
         .guide-items { height: auto; }
         .guide-items .items-table { height: auto; }
         .guide-items .items-table td { border-bottom: 1px solid #eee; }
-        .guide-items .items-table tr.filler-row td { height: {{ (doc.tipoDoc == '31' ? 335 : 460) - doc.details|length * 22 }}px; border-bottom: none; }
+        .guide-items .items-table tr.filler-row td { height: {{ (doc.tipoDoc == '31' ? 280 : (doc.observacion ? 320 : 440)) - doc.details|length * 22 }}px; border-bottom: none; }
         .guide-footer { margin-top: 8px; }
     </style>
 </head>
