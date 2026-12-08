@@ -36,7 +36,7 @@ class StoreGuiaRequest extends FormRequest
             'remitente.razon_social' => ['required_with:remitente', 'string', 'max:250'],
             'traslado' => ['required', 'array'],
             'traslado.motivo' => ['required', Rule::enum(DespatchReason::class)],
-            'traslado.descripcion_motivo' => ['nullable', 'string', 'max:250'],
+            'traslado.descripcion_motivo' => ['nullable', 'required_if:traslado.motivo,13', 'string', 'max:250'],
             'traslado.modalidad' => ['required', Rule::enum(DespatchTransportMode::class)],
             'traslado.fecha_inicio' => ['required', 'date'],
             'traslado.peso_bruto' => ['required', 'numeric', 'gt:0'],
@@ -76,6 +76,7 @@ class StoreGuiaRequest extends FormRequest
             'documentos_relacionados.*.numero' => ['required', 'string', 'max:50'],
             'documentos_relacionados.*.emisor' => ['nullable', 'string', 'max:20'],
             'documentos_relacionados.*.descripcion' => ['nullable', 'string', 'max:250'],
+            'observaciones' => ['nullable', 'string', 'max:1000'],
         ];
     }
 }

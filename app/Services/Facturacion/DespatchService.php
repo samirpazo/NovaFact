@@ -56,6 +56,9 @@ final class DespatchService
         if (isset($d['remitente'])) {
             $document->setTercero($this->client($d['remitente']));
         }
+        if (! empty($d['observaciones'])) {
+            $document->setObservacion((string) $d['observaciones']);
+        }
         $document->setDetails(array_map(fn ($i) => (new DespatchDetail)->setCodigo($i['codigo'] ?? null)->setDescripcion($i['descripcion'])->setUnidad($i['unidad'])->setCantidad((float) $i['cantidad']), $dto->items()));
         $document->setAddDocs(array_map(fn ($x) => (new AdditionalDoc)->setTipo($x['tipo'])->setNro($x['numero'])->setEmisor($x['emisor'] ?? null)->setTipoDesc($x['descripcion'] ?? null), $d['documentos_relacionados'] ?? []));
 

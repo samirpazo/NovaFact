@@ -33,6 +33,21 @@ final class DespatchPayloadNormalizer
             if (! $reason || ! $mode) {
                 $this->invalid('Invalid despatch reason or transport mode.');
             }
+            $reasonDesc = isset($payload['traslado']['descripcion_motivo'])
+                ? trim((string) $payload['traslado']['descripcion_motivo'])
+                : null;
+            if ($reasonDesc === '') {
+                $reasonDesc = null;
+            }
+            if ($reason === DespatchReason::Other && $reasonDesc === null) {
+                $this->invalid('Despatch reason 13 (Otros) requires traslado.descripcion_motivo.');
+            }
+            $observations = isset($payload['observaciones'])
+                ? trim((string) $payload['observaciones'])
+                : null;
+            if ($observations === '') {
+                $observations = null;
+            }
             $recipient = $this->party($payload['destinatario'] ?? null, 'destinatario');
             $origin = $this->address($payload['traslado']['origen'] ?? null, 'origen');
             $destination = $this->address($payload['traslado']['destino'] ?? null, 'destino');
@@ -95,7 +110,7 @@ final class DespatchPayloadNormalizer
                 'fechaEmision' => CarbonImmutable::parse($payload['fechaEmision'] ?? null, date_default_timezone_get())->format('c'),
                 'destinatario' => $recipient, 'remitente' => $sender,
                 'traslado' => array_filter(['motivo' => $reason->value,
-                    'descripcion_motivo' => isset($payload['traslado']['descripcion_motivo']) ? trim((string) $payload['traslado']['descripcion_motivo']) : null,
+                    'descripcion_motivo' => $reasonDesc,
                     'modalidad' => $mode->value,
                     'fecha_inicio' => CarbonImmutable::parse($payload['traslado']['fecha_inicio'] ?? null)->format('Y-m-d'),
                     'peso_bruto' => DecimalMeasure::normalize($payload['traslado']['peso_bruto'] ?? null, 3),
@@ -108,6 +123,7 @@ final class DespatchPayloadNormalizer
                     'precinto' => $seal,
                     'indicadores' => $indicators ?: null], fn ($v) => $v !== null),
                 'bienes' => $goods, 'documentos_relacionados' => $related,
+                'observaciones' => $observations,
             ], fn ($v) => $v !== null);
         } catch (UnprocessableEntityHttpException $e) {
             throw $e;
