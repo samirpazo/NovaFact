@@ -32,7 +32,7 @@
     <div class="section-title">Destinatario</div>
     <table class="info-table guide-info"><tr>
         <td><strong>Razón social:</strong> {{ cl.rznSocial }}</td>
-        <td><strong>{{ cl.tipoDoc|catalog('06') }}:</strong> {{ cl.numDoc }}</td>
+        <td><strong>{{ cl.tipoDoc == '0' ? 'No Domiciliado' : cl.tipoDoc|catalog('06') }}:</strong> {{ cl.numDoc }}</td>
     </tr>{% if cl.address and cl.address.direccion %}<tr><td colspan="2"><strong>Dirección:</strong> {{ cl.address.direccion }}</td></tr>{% endif %}</table>
 </div>
 <div class="info-box">
@@ -42,6 +42,15 @@
         <tr><td><strong>Motivo:</strong> {{ doc.envio.codTraslado|catalog('20') }}</td><td><strong>Modalidad:</strong> {{ doc.envio.modTraslado|catalog('18') }}</td></tr>
         <tr><td><strong>Peso bruto total:</strong> {{ doc.envio.pesoTotal }} {{ doc.envio.undPesoTotal }}</td><td><strong>Bultos:</strong> {{ doc.envio.numBultos|default('-') }}</td></tr>
         <tr><td><strong>Punto de partida:</strong> {{ doc.envio.partida.ubigueo }} - {{ doc.envio.partida.direccion }}</td><td><strong>Punto de llegada:</strong> {{ doc.envio.llegada.ubigueo }} - {{ doc.envio.llegada.direccion }}</td></tr>
+        {% if doc.envio.puerto or doc.envio.contenedores %}
+        <tr>
+            <td>{% if doc.envio.puerto %}<strong>Puerto:</strong> {{ doc.envio.puerto.codigo }} - {{ doc.envio.puerto.nombre }}{% endif %}</td>
+            <td>{% if doc.envio.contenedores %}<strong>Contenedor(es):</strong> {{ doc.envio.contenedores|join(', ') }}{% endif %}</td>
+        </tr>
+        {% endif %}
+        {% if doc.addDocs is defined and doc.addDocs|length > 0 %}
+        <tr><td colspan="2"><strong>Doc. Relacionados:</strong> {% for ad in doc.addDocs %}{{ ad.nro }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
+        {% endif %}
     </table>
 </div>
 {% set transportista = doc.envio.transportista %}

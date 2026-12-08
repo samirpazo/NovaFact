@@ -16,6 +16,7 @@ use App\Services\Facturacion\DespatchService;
 use App\Services\Facturacion\SignedXmlDigestValue;
 use App\Services\Sunat\GreenterService;
 use App\Services\Sunat\GreTransport;
+use App\Support\ArtifactPath;
 use Illuminate\Support\Facades\Storage;
 
 abstract class AbstractDespatchProcessor implements ElectronicDocumentProcessor
@@ -35,13 +36,13 @@ abstract class AbstractDespatchProcessor implements ElectronicDocumentProcessor
         $despatch = $this->mapper->map($company, DespatchData::fromArray($payload), $document->McrEstablishmentSnapshot);
         $this->checkpoint->forDocument($document->getKey(), ProcessingCheckpoint::XmlGenerated);
         $name = $despatch->getName();
-        $root = 'facturacion/'.$company->getKey().'/'.$document->McrDocumentType.'/'.$document->McrSeriesCode.'/'.$document->McrCorrelative;
         $xml = $this->greenter->getXml($despatch, $company);
-        $xmlPath = $root.'/'.$name.'.xml';
+        $issueDate = (string) ($payload['fechaEmision'] ?? $document->McrIssueDate);
+        $xmlPath = ArtifactPath::xml($company->McrRuc, $issueDate, $document->McrDocumentType, $document->McrSeriesCode, $document->McrCorrelative);
         Storage::disk('local')->put($xmlPath, $xml);
         $this->checkpoint->forDocument($document->getKey(), ProcessingCheckpoint::XmlSigned);
         $zip = $this->zip($name.'.xml', $xml);
-        $zipPath = $root.'/'.$name.'.zip';
+        $zipPath = ArtifactPath::zip($company->McrRuc, $issueDate, $document->McrDocumentType, $document->McrSeriesCode, $document->McrCorrelative);
         Storage::disk('local')->put($zipPath, $zip);
         $digestValue = $this->signedXmlDigestValue->extract($xml);
         $document->update(['McrXmlPath' => $xmlPath, 'McrZipPath' => $zipPath, 'McrDigestValue' => $digestValue]);

@@ -9,6 +9,7 @@ use App\Services\Documents\DocumentLifecycle;
 use App\Services\Documents\ProcessingResult;
 use App\Services\Sunat\GreCdrParser;
 use App\Services\Sunat\GreTransport;
+use App\Support\ArtifactPath;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -60,8 +61,7 @@ final class PollSunatSubmissionJob implements ShouldQueue
             if ($status->cdrZip) {
                 $cdr=base64_decode($status->cdrZip,true); if ($cdr===false) throw new \RuntimeException('Invalid GRE CDR encoding.');
                 $result=$parser->parse($cdr); $result=new ProcessingResult($result->state,$result->code,$result->description,$result->notes,$result->error,$ticket,metadata:$result->metadata,failureCategory:$result->failureCategory);
-                $name='R-'.$company->McrRuc.'-'.$doc->McrDocumentType.'-'.$doc->McrSeriesCode.'-'.$doc->McrCorrelative.'.zip';
-                $path='facturacion/'.$company->getKey().'/'.$doc->McrDocumentType.'/'.$doc->McrSeriesCode.'/'.$doc->McrCorrelative.'/'.$name;
+                $path=ArtifactPath::cdr($company->McrRuc,(string)$doc->McrIssueDate,$doc->McrDocumentType,$doc->McrSeriesCode,$doc->McrCorrelative);
                 Storage::disk('local')->put($path,$cdr);
                 $doc->update(['McrCdrPath'=>$path]);
                 $lifecycle->finish($documentId,$this->submissionId,$attemptId,$result,(int)((hrtime(true)-$started)/1_000_000));

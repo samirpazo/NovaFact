@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Storage;
 
 class InvoicePdfService
 {
-    public function generate(Invoice|Note $invoice, ?string $filename = null, ?string $digestValue = null): array
+    public function generate(Invoice|Note $invoice, ?string $filename = null, ?string $digestValue = null, ?string $observaciones = null): array
     {
         $htmlReport = new HtmlReport(resource_path('views/pdf'));
         $htmlReport->setTemplate('invoice.html.twig');
@@ -26,7 +26,7 @@ class InvoicePdfService
             $logoMime = str_replace('image/', '', (new \finfo(FILEINFO_MIME_TYPE))->buffer($logoContent));
         } elseif ($companyConfig?->McrEnvironment === 'beta'
             && $companyConfig->McrRuc === '20123456789'
-            && str_starts_with($companyConfig->McrBusinessName, 'NovaFact')) {
+            && str_starts_with(strtoupper($companyConfig->McrBusinessName), 'NOVA')) {
             $logoContent = file_get_contents(public_path('logo-nova.png'));
             $logoMime = 'png';
         }
@@ -48,6 +48,7 @@ class InvoicePdfService
                 'header' => '',
                 'footer' => 'Consulte la validez del comprobante en SUNAT.',
                 'numIGV' => (string) $taxRate,
+                'observaciones' => $observaciones,
             ],
         ]);
 
@@ -62,10 +63,12 @@ class InvoicePdfService
         $dompdf->render();
 
         $content = $dompdf->output();
-        if ($filename !== null && $filename !== basename($filename)) {
+        if ($filename !== null && str_contains($filename, '..')) {
             throw new \InvalidArgumentException('Invalid PDF filename.');
         }
-        $path = 'facturacion/pdf/'.($filename ?? $invoice->getName().'.pdf');
+        $path = $filename !== null && str_starts_with($filename, 'facturacion/')
+            ? $filename
+            : 'facturacion/pdf/'.($filename ?? $invoice->getName().'.pdf');
         if (! Storage::disk('local')->put($path, $content)) {
             throw new \RuntimeException('Could not persist PDF.');
         }

@@ -8,6 +8,7 @@ use App\Exceptions\ClassifiedSubmissionException;
 use App\Services\Documents\SubmissionCheckpoint;
 use App\Services\Sunat\GreenterService;
 use App\Support\AmountInWords;
+use App\Support\ArtifactPath;
 use Greenter\Model\Client\Client;
 use Greenter\Model\Response\BillResult;
 use Greenter\Model\Sale\Invoice;
@@ -37,8 +38,7 @@ class FacturaService
         $invoice = $this->mapToInvoice($data, $company, $document->McrEstablishmentSnapshot);
         $this->checkpoint->forDocument($document->getKey(), ProcessingCheckpoint::XmlGenerated);
         $disk = \Illuminate\Support\Facades\Storage::disk('local');
-        $name = $document->getKey().'-'.$invoice->getName();
-        $xmlPath = 'facturacion/xml/'.$name.'.xml';
+        $xmlPath = ArtifactPath::xml($company->McrRuc, $data->fechaEmision, $data->tipoDoc, $data->serie, $data->correlativo);
         if ($disk->exists($xmlPath)) {
             $xml = $disk->get($xmlPath);
         } else {
@@ -67,7 +67,7 @@ class FacturaService
         // A PDF generation failure after SUNAT answered must never trigger a resend.
         try {
             if ($result->getCdrZip()) {
-                $cdrPath = 'facturacion/cdr/R-'.$name.'.zip';
+                $cdrPath = ArtifactPath::cdr($company->McrRuc, $data->fechaEmision, $data->tipoDoc, $data->serie, $data->correlativo);
                 if (! $disk->exists($cdrPath) && ! $disk->put($cdrPath, $result->getCdrZip())) {
                     throw new \RuntimeException('Could not persist CDR.');
                 }
@@ -75,7 +75,8 @@ class FacturaService
 
             }
             if ($result->isSuccess() && $result->getCdrResponse()?->isAccepted()) {
-                $pdf = $this->invoicePdfService->generate($invoice, $name.'.pdf', $digestValue);
+                $pdfPath = ArtifactPath::pdf($company->McrRuc, $data->fechaEmision, $data->tipoDoc, $data->serie, $data->correlativo);
+                $pdf = $this->invoicePdfService->generate($invoice, $pdfPath, $digestValue, $data->observaciones);
                 $document->update(['McrPdfPath' => $pdf['path']]);
             }
             $this->checkpoint->forDocument($document->getKey(), ProcessingCheckpoint::ArtifactsGenerated);
@@ -95,9 +96,9 @@ class FacturaService
         $data->serie = $document->McrSeriesCode;
         $data->correlativo = (string) $document->McrCorrelative;
         $invoice = $this->mapToInvoice($data, $company, $document->McrEstablishmentSnapshot);
-        $name = $document->getKey().'-'.$invoice->getName();
+        $pdfPath = ArtifactPath::pdf($company->McrRuc, $data->fechaEmision, $data->tipoDoc, $data->serie, $data->correlativo);
         $digestValue = $document->McrDigestValue ?? $this->signedXmlDigestValue->extractFromStorage($document->McrXmlPath);
-        $pdf = $this->invoicePdfService->generate($invoice, $name.'.pdf', $digestValue);
+        $pdf = $this->invoicePdfService->generate($invoice, $pdfPath, $digestValue, $data->observaciones);
         $document->update(['McrPdfPath' => $pdf['path']]);
     }
 

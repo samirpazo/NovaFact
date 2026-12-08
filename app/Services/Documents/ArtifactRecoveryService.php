@@ -11,6 +11,7 @@ use App\Services\Facturacion\DespatchPdfService;
 use App\Services\Facturacion\DespatchService;
 use App\Services\Facturacion\FacturaService;
 use App\Services\Facturacion\NoteService;
+use App\Support\ArtifactPath;
 use Illuminate\Support\Facades\Storage;
 
 final class ArtifactRecoveryService
@@ -32,8 +33,7 @@ final class ArtifactRecoveryService
         } else {
             $company = Empresa::findOrFail($document->McrCompanyConfigID);
             $model = $this->despatches->map($company, DespatchData::fromArray($payload));
-            $root = dirname($document->McrXmlPath);
-            $path = $root.'/'.$model->getName().'.pdf';
+            $path = ArtifactPath::pdf($company->McrRuc, (string) $document->McrIssueDate, $document->McrDocumentType, $document->McrSeriesCode, $document->McrCorrelative);
             $result = json_decode($document->McrProcessingResult, true, flags: JSON_THROW_ON_ERROR);
             $qrUrl = $result['metadata']['qr_url'] ?? null;
             if (! $qrUrl && $document->McrCdrPath && Storage::disk('local')->exists($document->McrCdrPath)) {

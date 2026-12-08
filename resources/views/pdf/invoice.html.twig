@@ -43,8 +43,8 @@
         <tr>
             <td><strong>TIPO DOC.</strong></td>
             <td><strong>:</strong></td>
-            <td>{{ cl.tipoDoc|catalog('06') }} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <strong>N°:</strong> {{ cl.numDoc }}</td>
-            <td colspan="3"></td>
+            <td>{{ cl.tipoDoc == '0' ? 'DOC.TRIB.NO.DOM.SIN.RUC' : cl.tipoDoc|catalog('06') }} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <strong>N°:</strong> {{ cl.numDoc }}</td>
+            <td colspan="3">{% if isInvoice and doc.guias is defined and doc.guias|length > 0 %}<strong>Guía(s):</strong> {% for g in doc.guias %}{{ g.nroDoc }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</td>
         </tr>
         {% if isNota %}
         <tr>
@@ -113,19 +113,19 @@
                 {% endif %}
             </div>
 
+            {% if isInvoice and doc.detraccion %}
             <div class="box-rounded">
                 <div class="words-text">Operación sujeta al Sistema de Pago de Obligaciones Tributarias</div>
-                {% if isInvoice and doc.detraccion %}
                 <div style="font-size: 7.5pt; margin-top: 3px;">
                     <strong>Bien/Servicio:</strong> {{ doc.detraccion.codBienDetraccion }} - {{ doc.detraccion.codBienDetraccion|catalog('54') }} | 
                     <strong>Porcentaje:</strong> {{ doc.detraccion.percent }}% | 
-                    <strong>Monto:</strong> {{ monedaSymbol }} {{ doc.detraccion.monto|number_format(2, '.', ',') }}<br>
+                    <strong>Monto:</strong> {{ monedaSymbol }} {{ doc.detraccion.mount|number_format(2, '.', ',') }}<br>
                     <strong>Cta. Banco Nación:</strong> {{ doc.detraccion.ctaBanco }}
                 </div>
-                {% endif %}
             </div>
+            {% endif %}
 
-            {% if doc.formaPago and doc.formaPago.tipo == 'Credito' and doc.formaPago.cuotas %}
+            {% if doc.formaPago and doc.formaPago.tipo == 'Credito' and doc.cuotas is defined and doc.cuotas|length > 0 %}
             <div style="margin-bottom: 6px;">
                 <table class="cuotas-table">
                     <thead>
@@ -136,11 +136,11 @@
                         </tr>
                     </thead>
                     <tbody>
-                        {% for i, cuota in doc.formaPago.cuotas %}
+                        {% for i, cuota in doc.cuotas %}
                         <tr>
                             <td>Cuota {{ i + 1 }}</td>
                             <td>{{ monedaSymbol }} {{ cuota.monto|number_format(2, '.', ',') }}</td>
-                            <td>{{ cuota.fecVencimiento|date('d/m/Y') }}</td>
+                            <td>{{ cuota.fechaPago|date('d/m/Y') }}</td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -148,16 +148,13 @@
             </div>
             {% endif %}
 
+            {% set obsText = (params.user.observaciones is defined and params.user.observaciones) ? params.user.observaciones : ((doc.observation is defined and doc.observation) ? doc.observation : ((doc.observacion is defined and doc.observacion) ? doc.observacion : '')) %}
+            {% if obsText %}
             <div class="box-rounded">
-                <div class="obs-title">OBSERVACIONES SUNAT:</div>
-                <div class="obs-content">
-                    {% if doc.observation %}
-                        {{ doc.observation }}
-                    {% elseif doc.observacion %}
-                        {{ doc.observacion }}
-                    {% endif %}
-                </div>
+                <div class="obs-title">OBSERVACIONES:</div>
+                <div class="obs-content">{{ obsText }}</div>
             </div>
+            {% endif %}
 
             <table class="qr-table">
                 <tr>
@@ -165,7 +162,7 @@
                         <img src="{{ qrCode(doc)|image_b64('svg+xml') }}" width="70" height="70" border="0" />
                     </td>
                     <td class="qr-text-cell">
-                        <strong>REPRESENTACIÓN IMPRESA DE FACTURA ELECTRÓNICA</strong><br>
+                        <strong>REPRESENTACIÓN IMPRESA DE {{ name }} ELECTRÓNICA</strong><br>
                         ESTA PUEDE SER CONSULTADA EN HTTPS://SUNAT.GOB.PE<br>
                         Autorizado mediante RS Nro: 034-005-0006136/SUNAT<br>
                         CPE puede ser validado en: https://consulta.conose.pe/
@@ -176,10 +173,36 @@
 
         <td class="footer-right">
             <table class="totals-table">
+                {% if doc.mtoOperGravadas is defined and doc.mtoOperGravadas > 0 %}
                 <tr>
                     <td class="totals-label">Op. Gravadas:</td>
-                    <td class="totals-value">{% if doc.mtoOperGravadas is defined and doc.mtoOperGravadas > 0 %}{{ doc.mtoOperGravadas|number_format(2, '.', ',') }}{% else %}0.00{% endif %}</td>
+                    <td class="totals-value">{{ doc.mtoOperGravadas|number_format(2, '.', ',') }}</td>
                 </tr>
+                {% endif %}
+                {% if doc.mtoOperExportacion is defined and doc.mtoOperExportacion > 0 %}
+                <tr>
+                    <td class="totals-label">Op. Exportación:</td>
+                    <td class="totals-value">{{ doc.mtoOperExportacion|number_format(2, '.', ',') }}</td>
+                </tr>
+                {% endif %}
+                {% if doc.mtoOperExoneradas is defined and doc.mtoOperExoneradas > 0 %}
+                <tr>
+                    <td class="totals-label">Op. Exoneradas:</td>
+                    <td class="totals-value">{{ doc.mtoOperExoneradas|number_format(2, '.', ',') }}</td>
+                </tr>
+                {% endif %}
+                {% if doc.mtoOperInafectas is defined and doc.mtoOperInafectas > 0 %}
+                <tr>
+                    <td class="totals-label">Op. Inafectas:</td>
+                    <td class="totals-value">{{ doc.mtoOperInafectas|number_format(2, '.', ',') }}</td>
+                </tr>
+                {% endif %}
+                {% if doc.mtoOperGratuitas is defined and doc.mtoOperGratuitas > 0 %}
+                <tr>
+                    <td class="totals-label">Op. Gratuitas:</td>
+                    <td class="totals-value">{{ doc.mtoOperGratuitas|number_format(2, '.', ',') }}</td>
+                </tr>
+                {% endif %}
                 <tr>
                     <td class="totals-label">I.G.V. ({{ igvPercentage }}%):</td>
                     <td class="totals-value">{% if doc.mtoIGV is defined and doc.mtoIGV > 0 %}{{ doc.mtoIGV|number_format(2, '.', ',') }}{% else %}0.00{% endif %}</td>

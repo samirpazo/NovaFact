@@ -11,6 +11,7 @@ use App\Services\Documents\ProcessingResult;
 use App\Services\Documents\SubmissionCheckpoint;
 use App\Services\Sunat\GreenterService;
 use App\Support\AmountInWords;
+use App\Support\ArtifactPath;
 use App\Support\DecimalAmount;
 use Greenter\Model\Client\Client;
 use Greenter\Model\Response\BillResult;
@@ -43,8 +44,7 @@ class NoteService
         $note = $this->map($data, $payload['reference'], $company, DecimalAmount::add($payload['mtoOperGravada'], $payload['mtoIGV']), $payload['mtoTotal'], $document->McrEstablishmentSnapshot);
         $this->checkpoint->forDocument($document->getKey(), ProcessingCheckpoint::XmlGenerated);
         $disk = Storage::disk('local');
-        $name = $document->getKey().'-'.$note->getName();
-        $xmlPath = 'facturacion/xml/'.$name.'.xml';
+        $xmlPath = ArtifactPath::xml($company->McrRuc, $data->fechaEmision, $data->tipoDoc, $data->serie, $data->correlativo);
         $xml = $disk->exists($xmlPath) ? $disk->get($xmlPath) : $this->greenter->getXml($note, $company);
         if ($xml === '' || (! $disk->exists($xmlPath) && ! $disk->put($xmlPath, $xml))) {
             throw new \RuntimeException('Could not persist signed XML.');
@@ -64,14 +64,15 @@ class NoteService
 
         try {
             if ($result->getCdrZip()) {
-                $cdrPath = 'facturacion/cdr/R-'.$name.'.zip';
+                $cdrPath = ArtifactPath::cdr($company->McrRuc, $data->fechaEmision, $data->tipoDoc, $data->serie, $data->correlativo);
                 if (! $disk->exists($cdrPath) && ! $disk->put($cdrPath, $result->getCdrZip())) {
                     throw new \RuntimeException('Could not persist CDR.');
                 }
                 $document->update(['McrCdrPath' => $cdrPath]);
             }
             if ($result->isSuccess() && $result->getCdrResponse()?->isAccepted()) {
-                $pdf = $this->pdf->generate($note, $name.'.pdf', $digestValue);
+                $pdfPath = ArtifactPath::pdf($company->McrRuc, $data->fechaEmision, $data->tipoDoc, $data->serie, $data->correlativo);
+                $pdf = $this->pdf->generate($note, $pdfPath, $digestValue, $data->observaciones);
                 $document->update([
                     'McrPdfPath' => $pdf['path'],
                 ]);
@@ -92,9 +93,9 @@ class NoteService
         $data->serie = $document->McrSeriesCode;
         $data->correlativo = (string) $document->McrCorrelative;
         $note = $this->map($data, $payload['reference'], $company, DecimalAmount::add($payload['mtoOperGravada'], $payload['mtoIGV']), $payload['mtoTotal'], $document->McrEstablishmentSnapshot);
-        $name = $document->getKey().'-'.$note->getName();
+        $pdfPath = ArtifactPath::pdf($company->McrRuc, $data->fechaEmision, $data->tipoDoc, $data->serie, $data->correlativo);
         $digestValue = $document->McrDigestValue ?? $this->signedXmlDigestValue->extractFromStorage($document->McrXmlPath);
-        $pdf = $this->pdf->generate($note, $name.'.pdf', $digestValue);
+        $pdf = $this->pdf->generate($note, $pdfPath, $digestValue, $data->observaciones);
         $document->update(['McrPdfPath' => $pdf['path']]);
     }
 
