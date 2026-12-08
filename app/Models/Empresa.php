@@ -21,7 +21,6 @@ class Empresa extends Model
             'McrCertificatePassword' => 'encrypted',
             'McrClientSecret' => 'encrypted',
             'McrIsActive' => 'boolean',
-            'McrSpecialTaxRegime' => 'boolean',
             'SecStatus' => 'boolean',
         ];
     }

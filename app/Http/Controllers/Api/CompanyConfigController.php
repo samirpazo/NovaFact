@@ -39,7 +39,6 @@ final class CompanyConfigController extends Controller
             'igv_rate' => (float) ($company->McrIgvRate ?? 18),
             'ipm_rate' => (float) ($company->McrIpmRate ?? 0),
             'total_tax_rate' => (float) ($company->McrTotalTaxRate ?? 18),
-            'special_tax_regime' => (bool) ($company->McrSpecialTaxRegime ?? false),
             'has_sol_credentials' => ! empty($company->McrSolUser) && ! empty($company->McrSolPassword),
             'has_gre_oauth' => ! empty($company->McrClientId) && ! empty($company->McrClientSecret),
             'has_certificate' => ! empty($company->McrCertificateName),
@@ -65,7 +64,6 @@ final class CompanyConfigController extends Controller
             'igv_rate' => ['required', 'numeric', 'min:0', 'max:100'],
             'ipm_rate' => ['required', 'numeric', 'min:0', 'max:100'],
             'total_tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'special_tax_regime' => ['required', 'boolean'],
         ]);
         $data['total_tax_rate'] = (float) $data['igv_rate'] + (float) $data['ipm_rate'];
         $company = ApiScope::from($request)->company;
@@ -90,7 +88,6 @@ final class CompanyConfigController extends Controller
             'McrIgvRate' => $data['igv_rate'],
             'McrIpmRate' => $data['ipm_rate'],
             'McrTotalTaxRate' => $data['total_tax_rate'],
-            'McrSpecialTaxRegime' => $data['special_tax_regime'],
             'UpdateDate' => now(),
         ]);
 

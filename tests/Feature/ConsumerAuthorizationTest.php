@@ -167,7 +167,7 @@ it('serves an owned artifact to an authorized reader', function () {
 
 it('keeps company RUC immutable after document admission and returns fresh configuration', function () {
     persistedOriginal('01');
-    $data = ['business_name' => 'NovaFact Updated', 'ruc' => '20555555551', 'currency_code' => 'PEN', 'igv_rate' => 16, 'ipm_rate' => 2, 'special_tax_regime' => false];
+    $data = ['business_name' => 'NovaFact Updated', 'ruc' => '20555555551', 'currency_code' => 'PEN', 'igv_rate' => 16, 'ipm_rate' => 2];
     $this->withToken('test-token')->putJson('/api/facturacion/configuracion/empresa', $data)->assertStatus(409);
     $data['ruc'] = '20123456789';
     $this->withToken('test-token')->putJson('/api/facturacion/configuracion/empresa', $data)->assertOk()->assertJsonPath('company.business_name', 'NovaFact Updated');
