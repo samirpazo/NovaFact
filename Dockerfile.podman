@@ -10,6 +10,9 @@ COPY --from=vendor /app/vendor ./vendor
 COPY . .
 COPY docker-entrypoint-podman.sh /usr/local/bin/docker-entrypoint-podman.sh
 RUN rm -f bootstrap/cache/*.php \
+    && echo "memory_limit=512M" > /usr/local/etc/php/conf.d/novafact.ini \
+    && echo "upload_max_filesize=10M" >> /usr/local/etc/php/conf.d/novafact.ini \
+    && echo "post_max_size=12M" >> /usr/local/etc/php/conf.d/novafact.ini \
     && sed -ri 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/000-default.conf \
     && chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R ug+rw storage bootstrap/cache
