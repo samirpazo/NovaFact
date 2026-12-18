@@ -15,7 +15,7 @@ final class FiscalOperationController extends Controller
 {
     public function summary(Request $request, AdmitFiscalOperation $service)
     {
-        $data = $request->validate(['fecha' => ['required', 'date_format:Y-m-d'], 'currency' => ['sometimes', 'in:PEN,USD']]);
+        $data = $request->validate(['fecha' => ['required', 'date_format:Y-m-d'], 'currency' => ['sometimes', 'in:PEN,USD,EUR,GBP']]);
         $operation = $service->execute(app(LegacyAdmissionContextResolver::class)->resolve($request), 'summary', $data);
 
         return response()->json($operation->response(), 202);

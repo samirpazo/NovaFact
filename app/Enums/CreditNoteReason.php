@@ -44,7 +44,7 @@ enum CreditNoteReason: string
 
     public function supportedByCurrentTaxContract(): bool
     {
-        return ! in_array($this, [self::Bonus, self::ExportAdjustment, self::IvapAdjustment, self::PaymentTermsCorrection], true);
+        return ! in_array($this, [self::Bonus, self::IvapAdjustment], true);
     }
 
     public function consumesOriginalBalance(): bool

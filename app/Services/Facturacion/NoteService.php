@@ -41,7 +41,7 @@ class NoteService
         $data = FacturaData::fromArray($payload);
         $data->serie = $document->McrSeriesCode;
         $data->correlativo = (string) $document->McrCorrelative;
-        $note = $this->map($data, $payload['reference'], $company, DecimalAmount::add($payload['mtoOperGravada'], $payload['mtoIGV']), $payload['mtoTotal'], $document->McrEstablishmentSnapshot);
+        $note = $this->map($data, $payload['reference'], $company, DecimalAmount::add($payload['mtoOperGravada'] ?? 0, $payload['mtoOperExonerada'] ?? 0, $payload['mtoOperInafecta'] ?? 0, $payload['mtoOperExportacion'] ?? 0, $payload['mtoIGV'] ?? 0), $payload['mtoTotal'], $document->McrEstablishmentSnapshot);
         $this->checkpoint->forDocument($document->getKey(), ProcessingCheckpoint::XmlGenerated);
         $disk = Storage::disk('local');
         $xmlPath = ArtifactPath::xml($company->McrRuc, $data->fechaEmision, $data->tipoDoc, $data->serie, $data->correlativo);
@@ -92,7 +92,7 @@ class NoteService
         $data = FacturaData::fromArray($payload);
         $data->serie = $document->McrSeriesCode;
         $data->correlativo = (string) $document->McrCorrelative;
-        $note = $this->map($data, $payload['reference'], $company, DecimalAmount::add($payload['mtoOperGravada'], $payload['mtoIGV']), $payload['mtoTotal'], $document->McrEstablishmentSnapshot);
+        $note = $this->map($data, $payload['reference'], $company, DecimalAmount::add($payload['mtoOperGravada'] ?? 0, $payload['mtoOperExonerada'] ?? 0, $payload['mtoOperInafecta'] ?? 0, $payload['mtoOperExportacion'] ?? 0, $payload['mtoIGV'] ?? 0), $payload['mtoTotal'], $document->McrEstablishmentSnapshot);
         $pdfPath = ArtifactPath::pdf($company->McrRuc, $data->fechaEmision, $data->tipoDoc, $data->serie, $data->correlativo);
         $digestValue = $document->McrDigestValue ?? $this->signedXmlDigestValue->extractFromStorage($document->McrXmlPath);
         $pdf = $this->pdf->generate($note, $pdfPath, $digestValue, $data->observaciones);

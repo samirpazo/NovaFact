@@ -80,10 +80,12 @@ it('rejects invalid note reasons, missing documents, incompatible state and cros
     expect(fn () => app(AdmitElectronicDocument::class)->execute(pipelineContext('bad-reason'), $invalid))
         ->toThrow(UnprocessableEntityHttpException::class);
 
-    $unsupported = notePayload('07', 'internal', $original->getKey());
-    $unsupported['reference']['reason_code'] = '13';
-    expect(fn () => app(AdmitElectronicDocument::class)->execute(pipelineContext('unsupported-reason'), $unsupported))
-        ->toThrow(UnprocessableEntityHttpException::class);
+    foreach (['11', '13'] as $reasonCode) {
+        $supportedOriginal = persistedOriginal();
+        $supported = notePayload('07', 'internal', $supportedOriginal->getKey());
+        $supported['reference']['reason_code'] = $reasonCode;
+        expect(app(AdmitElectronicDocument::class)->execute(pipelineContext('supported-reason-'.$reasonCode), $supported)->documentId)->toBeGreaterThan(0);
+    }
 
     expect(fn () => app(AdmitElectronicDocument::class)->execute(pipelineContext('missing-original'), notePayload('08', 'internal', 999999)))
         ->toThrow(UnprocessableEntityHttpException::class);
@@ -96,7 +98,7 @@ it('rejects invalid note reasons, missing documents, incompatible state and cros
     $foreign = persistedOriginal(companyId: $companyB->getKey());
     expect(fn () => app(AdmitElectronicDocument::class)->execute(pipelineContext('foreign-original'), notePayload('07', 'internal', $foreign->getKey())))
         ->toThrow(UnprocessableEntityHttpException::class);
-    expect(McrDocument::whereIn('McrDocumentType', ['07', '08'])->count())->toBe(0);
+    expect(McrDocument::whereIn('McrDocumentType', ['07', '08'])->count())->toBe(2);
 });
 
 it('rejects a note series from the wrong family or document type', function () {
